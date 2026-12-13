@@ -1,0 +1,24 @@
+Subject: do not leave an empty folder next to a mounted USB drive
+
+--- a/partition.cpp
++++ b/partition.cpp
+@@ -3346,6 +3346,10 @@
+ 		PartitionManager.Add_Partition(part);
+ 	}
+ 	closedir(d);
++	// The files are in "<mount point>-1". An empty folder with nearly the same name
++	// next to it looks like a drive without files. rmdir only removes an empty one.
++	if (mount_point_index > 0 && Removable)
++		rmdir(Mount_Point.c_str());
+ 	return (mount_point_index > 0);
+ }
+ 
+@@ -3368,6 +3372,8 @@
+ 			if (TWFunc::Path_Exists(Dev)) {
+ 				Is_Present = true;
+ 				Can_Be_Mounted = true;
++				if (Removable)
++					Make_Dir(Mount_Point, false);
+ 				Actual_Block_Device = Dev;
+ 			}
+ 		}
