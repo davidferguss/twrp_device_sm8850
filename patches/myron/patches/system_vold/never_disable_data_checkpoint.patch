@@ -1,0 +1,16 @@
+Subject: never mount /data with checkpoint=disable in recovery
+
+--- a/Checkpoint.cpp
++++ b/Checkpoint.cpp
+@@ -300,6 +300,11 @@
+ }
+ 
+ bool cp_needsCheckpoint() {
++    // Only Android can commit a checkpoint. If recovery mounts /data with
++    // checkpoint=disable, everything it writes there is lost on reboot,
++    // including the snapshots of an A/B update.
++    return false;
++
+     std::lock_guard<std::mutex> lock(isCheckpointingLock);
+ 
+     // Make sure we only return true during boot. See b/138952436 for discussion

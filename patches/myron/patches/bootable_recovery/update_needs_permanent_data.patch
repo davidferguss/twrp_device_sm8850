@@ -1,0 +1,40 @@
+Subject: do not install an A/B update while the changes in /data are not permanent
+
+--- a/twrpinstall/twinstall.cpp
++++ b/twrpinstall/twinstall.cpp
+@@ -521,6 +521,20 @@
+ 	return false;
+ }
+ 
++// f2fs shows checkpoint=disable while the changes in /data are not permanent. An
++// A/B update keeps part of the new ROM there until Android starts for the first
++// time, so it would be damaged.
++static bool Data_Changes_Are_Lost() {
++	std::ifstream mounts("/proc/mounts");
++	std::string line;
++	while (std::getline(mounts, line)) {
++		if (line.find(" /data ") != std::string::npos &&
++				line.find("checkpoint=disable") != std::string::npos)
++			return true;
++	}
++	return false;
++}
++
+ int TWinstall_zip(const char* path, int* wipe_cache, bool check_for_digest) {
+ 	int ret_val, zip_verify = 1, unmount_system = 1, reflashtwrp = 0;
+ 
+@@ -627,7 +641,13 @@
+ 			PartitionManager.Mount_By_Path("/vendor", false);
+ 			TWFunc::copy_file("/system/bin/sh", "/tmp/sh", 0755);
+ 			mount("/tmp/sh", "/system/bin/sh", "auto", MS_BIND, NULL);
+-			ret_val = Run_Update_Binary(path, wipe_cache, AB_OTA_ZIP_TYPE);
++			if (Data_Changes_Are_Lost()) {
++				gui_err("ab_data_not_permanent=Changes in /data would be lost on reboot and the ROM would be damaged. Nothing was installed: reboot recovery and try again.");
++				ret_val = INSTALL_ERROR;
++			} else {
++				ret_val = Run_Update_Binary(path, wipe_cache, AB_OTA_ZIP_TYPE);
++				sync();
++			}
+ 			umount("/system/bin/sh");
+ 			unlink("/tmp/sh");
+ 			if (!vendor_mount_state)

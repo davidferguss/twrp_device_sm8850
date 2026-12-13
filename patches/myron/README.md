@@ -8,6 +8,8 @@
 - `mtp_autostart_after_decrypt.patch`：解密成功后单次启动 MTP；未加密 Data 进入主页后直接启动，不改写用户保存的开关。
 - `format_data_guard_ui.patch`：把 Virtual A/B 状态检查和实际 Format Data 拆成两个 GUI 阶段，并按 `none`、`merging` 和需二次确认的状态执行保护。
 - `fastbootd_ui.patch`：重启菜单明确显示 Fastbootd，并通过设备脚本写入、复核 BCB 请求。
+- `never_disable_data_checkpoint.patch`：recovery 中始终以正常方式挂载 /data；`checkpoint=disable` 会使写入内容在重启后丢失（包括 A/B 更新的快照）。
+- `update_needs_permanent_data.patch`：若 /data 的更改不会保留，则拒绝安装 A/B ROM；安装后执行 sync。
 - `accept_identical_fscrypt_policy.patch`：现有 fscrypt 策略逐字节相同时接受已存在目录（不限 ROM）。
 - `files/.../splash.xml` 与 `splashkoi.png`：Myron 专属双鱼开屏。
 - `source-files.map`：把 Myron 的 init 文件映射到 recovery 源码目录，防止构建阶段被上游同名文件覆盖。

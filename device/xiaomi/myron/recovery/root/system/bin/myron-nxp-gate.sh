@@ -63,6 +63,22 @@ wait_rom_modules() {
     return 1
 }
 
+# While it reads the partition list, recovery mounts the ROM's /vendor over its
+# own. A service started then runs from the ROM, keeps that mount busy and Weaver
+# does not find its libraries: no PIN is accepted until the next reboot.
+# twrp-pre-decrypt.sh sets the property when the ROM's /vendor is unmounted, and
+# recovery waits there until this script ends.
+wait_rom_vendor_released() {
+    i=0
+    while [ "$i" -lt 300 ]; do
+        [ "$(getprop twrp.myron.rom_vendor_released)" = "1" ] && return 0
+        sleep 0.1
+        i=$((i + 1))
+    done
+    log_msg "ROM /vendor not reported as released; continuing"
+    return 1
+}
+
 pin_installed_android_release() {
     mount_point=/mnt/myron_keymint_system
     slot="$(getprop ro.boot.slot_suffix)"
@@ -179,6 +195,7 @@ log_msg "start"
 # The recovery maps super, reads the ROM patches and loads the ROM modules first.
 wait_security_patch_override || true
 wait_rom_modules || true
+wait_rom_vendor_released || true
 pin_installed_android_release
 restart_keymint_environment
 
