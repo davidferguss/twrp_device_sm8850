@@ -1,0 +1,100 @@
+Subject: stop MTP while a USB drive is connected and start it again afterwards
+
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -122,6 +122,12 @@
+ 	TWFunc::Exec_Cmd(cmd, false);
+ }
+ 
++static bool Usb_Port_Is_Host() {
++	std::string role;
++	return android::base::ReadFileToString("/sys/class/usb_role/a600000.ssusb-role-switch/role", &role) &&
++		android::base::Trim(role) == "host";
++}
++
+ static void Get_Mtp_Adb_Usb_Ids(std::string* vendor, std::string* product) {
+ 	*vendor = "0x2717";
+ 	*product = "0xFF48";
+@@ -3153,6 +3159,14 @@
+ 		return true;
+ 	}
+ 
++	if (Usb_Port_Is_Host()) {
++		// The port cannot be a USB device and use a USB drive at the same time
++		LOGINFO("MTP: a USB drive is using the port; starting when it is removed\n");
++		mtp_after_usb_drive = true;
++		return false;
++	}
++	mtp_after_usb_drive = false;
++
+ 	int mtppipe[2];
+ 
+ 	if (pipe(mtppipe) < 0) {
+@@ -3286,6 +3300,29 @@
+ #endif
+ }
+ 
++void TWPartitionManager::Pause_MTP_For_USB_Drive(void) {
++#ifdef TW_HAS_MTP
++	if (!mtppid)
++		return;
++	Disable_MTP();
++	mtp_after_usb_drive = true;
++#endif
++}
++
++void TWPartitionManager::Resume_MTP_After_USB_Drive(void) {
++#ifdef TW_HAS_MTP
++	if (!mtp_after_usb_drive)
++		return;
++	// The role of the port changes shortly after the drive is gone
++	for (int i = 0; i < 30 && Usb_Port_Is_Host(); i++)
++		usleep(100000);
++	if (Usb_Port_Is_Host())
++		return; // another USB device is still there
++	mtp_after_usb_drive = false;
++	Enable_MTP();
++#endif
++}
++
+ bool TWPartitionManager::Disable_MTP(void) {
+ 	char old_value[PROPERTY_VALUE_MAX];
+ 	property_set("sys.usb.ffs.mtp.ready", "0");
+@@ -3840,12 +3877,15 @@
+ 						LOGINFO("No adopted storage so finding actual block device\n");
+ 						(*iter)->Find_Actual_Block_Device();
+ 					}
++					if ((*iter)->Removable)
++						Pause_MTP_For_USB_Drive();
+ 					return;
+ 				} else if (uevent_data.action == "remove") {
+ 					(*iter)->Is_Present = false;
+ 					(*iter)->Primary_Block_Device = "";
+ 					(*iter)->Actual_Block_Device = "";
+ 					Remove_Uevent_Devices((*iter)->Mount_Point);
++					Resume_MTP_After_USB_Drive();
+ 					return;
+ 				}
+ 			}
+--- a/partitions.hpp
++++ b/partitions.hpp
+@@ -371,6 +371,9 @@
+ 	void Output_Storage_Fstab();                                              // Creates a /cache/recovery/storage.fstab file with a list of all potential storage locations for app use
+ 	bool Enable_MTP();                                                        // Enables MTP
+ 	void Add_All_MTP_Storage();                                               // Adds all storage objects for MTP
++	void Pause_MTP_For_USB_Drive();                                           // Stops MTP while a USB drive uses the port
++	void Resume_MTP_After_USB_Drive();                                        // Starts it again once the drive is removed
++	bool mtp_after_usb_drive = false;                                         // MTP has to start when the USB drive is removed
+ 	bool Disable_MTP();                                                       // Disables MTP
+ 	bool Add_MTP_Storage(string Mount_Point);                                 // Adds or removes an MTP Storage partition
+ 	bool Add_MTP_Storage(unsigned int Storage_ID);                            // Adds or removes an MTP Storage partition
+--- a/gui/action.cpp
++++ b/gui/action.cpp
+@@ -1993,6 +1993,7 @@
+ 	int op_status = 0;
+ 
+ 	operation_start("Stop MTP");
++	PartitionManager.mtp_after_usb_drive = false; // the user decides now
+ 	if (PartitionManager.Disable_MTP())
+ 		op_status = 0; // success
+ 	else
