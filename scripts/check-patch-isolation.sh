@@ -137,11 +137,9 @@ assert_no_match \
     'setRecoveryKeyMintEnvironment|usePersistentKeystoreDatabase|MS_BIND|spblob-rescue|metadata_key_rescue' \
     "$REPO_ROOT/patches/myron" "$REPO_ROOT/device/xiaomi/myron"
 
-myron_evox_patch="$REPO_ROOT/patches/myron/patches/system_extras/evox_android17_fscrypt_policy.patch"
+myron_evox_patch="$REPO_ROOT/patches/myron/patches/system_extras/accept_identical_fscrypt_policy.patch"
 [ -f "$myron_evox_patch" ] || \
-    fail "Myron Evolution X 17 fscrypt compatibility patch is missing"
-grep -q 'IsEvolutionXAndroid17' "$myron_evox_patch" || \
-    fail "Myron Evolution X 17 fingerprint gate is missing"
+    fail "Myron fscrypt policy patch is missing"
 grep -q 'ExistingPolicyMatches' "$myron_evox_patch" || \
     fail "Myron existing fscrypt policy verification is missing"
 grep -q 'memcmp(&current.policy.v2, &expected, sizeof(expected)) == 0' "$myron_evox_patch" || \
@@ -322,8 +320,14 @@ if grep -qE '^BOARD_AVB_RECOVERY_ADD_HASH_FOOTER_ARGS \+= --rollback_index' \
         "$REPO_ROOT/device/xiaomi/myron/BoardConfig.mk"; then
     fail "Myron recovery must not pin a rollback index (verified image uses 0)"
 fi
-[ ! -d "$REPO_ROOT/device/xiaomi/myron/release" ] || \
-    fail "Myron must not carry release flag overrides"
+# The public sources ignore BOARD_RECOVERY_BUILD_PROP_*, so the myron release
+# config sets the same two values.
+grep -q '"99.87.36"' \
+    "$REPO_ROOT/device/xiaomi/myron/release/flag_values/myron/RELEASE_PLATFORM_VERSION_LAST_STABLE.textproto" || \
+    fail "Myron release config version is not the verified 99.87.36"
+grep -q '"2099-12-31"' \
+    "$REPO_ROOT/device/xiaomi/myron/release/flag_values/myron/RELEASE_PLATFORM_SECURITY_PATCH.textproto" || \
+    fail "Myron release config security patch is not the verified 2099-12-31"
 
 songyuan_board="$REPO_ROOT/device/xiaomi/songyuan/BoardConfig.mk"
 grep -q '^BOARD_RECOVERY_MKBOOTIMG_ARGS += --os_version 17\.0\.0$' \
@@ -379,9 +383,8 @@ grep -q 'setprop ctl.stop adbd' \
 [ ! -d "$REPO_ROOT/device/xiaomi/songyuan/.github" ] || \
     fail "Songyuan device tree must not carry a private release workflow"
 
-grep -q 'name: "init_recovery.rc"' \
-    "$REPO_ROOT/patches/common/files/bootable/recovery/etc/Android.bp" || \
-    fail "Android 16 recovery init.rc install rule is missing"
+[ ! -e "$REPO_ROOT/patches/common/files/bootable/recovery/etc/Android.bp" ] || \
+    fail "bootable/recovery already defines init_recovery.rc"
 
 neo8_flags="$REPO_ROOT/device/realme/RE6402L1/recovery/root/system/etc/twrp.flags"
 for partition in \
