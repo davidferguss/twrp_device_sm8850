@@ -1,0 +1,11 @@
+--- a/twrp.cpp
++++ b/twrp.cpp
+@@ -169,6 +169,8 @@
+ 		if (android::base::GetBoolProperty("ro.boot.dynamic_partitions", false)) {
+ 			PartitionManager.Unmap_Super_Devices();
+ 		}
++		// Not before: fastbootd cannot open a logical partition that is still mapped
++		android::base::SetProperty("sys.usb.config", "fastboot");
+ 
+ 		gui_msg(Msg("fastboot_console_msg=Entered Fastboot mode..."));
+ 		// Check for and run startup script if script exists

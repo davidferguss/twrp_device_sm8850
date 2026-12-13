@@ -1,0 +1,11 @@
+--- a/startupArgs.cpp
++++ b/startupArgs.cpp
+@@ -48,7 +48,7 @@
+ 			android::base::SetProperty("sys.usb.configfs", "0");
+ 			sleep(1);
+ 			android::base::SetProperty("sys.usb.configfs", "1");
+-			android::base::SetProperty("sys.usb.config", "fastboot");
++			// fastbootd starts in process_fastbootd_mode(), once super is free
+ 			DataManager::SetValue("tw_enable_adb", 0);
+ 			DataManager::SetValue("tw_enable_fastboot", 1);
+ 		} else if (args[index].find(UPDATE_PACKAGE) != std::string::npos || args[index].find(SPECIAL_UPDATE_PACKAGE) != std::string::npos) {
