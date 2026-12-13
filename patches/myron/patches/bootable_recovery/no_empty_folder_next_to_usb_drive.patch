@@ -2,18 +2,43 @@ Subject: do not leave an empty folder next to a mounted USB drive
 
 --- a/partition.cpp
 +++ b/partition.cpp
-@@ -3346,6 +3346,10 @@
+@@ -3281,6 +3281,7 @@
+ }
+ 
+ bool TWPartition::Find_Wildcard_Block_Devices(const string& Device) {
++	bool already_added = false;
+ 	int mount_point_index = 0; // we will need to create separate mount points for each partition found and we use this index to name each one
+ 	int usb_otg_visible_index = 0;
+ 	const bool collapse_usb_otg = Mount_Point == "/usb_otg" || Mount_Point == "/usb-otg";
+@@ -3303,8 +3304,13 @@
+ 
+ 		string item = Path + "/";
+ 		item.append(de->d_name);
+-		if (PartitionManager.Find_Partition_By_Block_Device(item))
++		TWPartition* known = PartitionManager.Find_Partition_By_Block_Device(item);
++		if (known) {
++			// Added before: the files are still in the subpartition, not here
++			if (known->Is_SubPartition && known->SubPartition_Of == Mount_Point)
++				already_added = true;
+ 			continue;
++		}
+ 		TWPartition *part = new TWPartition;
+ 		char buffer[MAX_FSTAB_LINE_LENGTH];
+ 		sprintf(buffer, "%s %s-%i auto defaults defaults", item.c_str(), Mount_Point.c_str(), ++mount_point_index);
+@@ -3346,7 +3352,11 @@
  		PartitionManager.Add_Partition(part);
  	}
  	closedir(d);
+-	return (mount_point_index > 0);
 +	// The files are in "<mount point>-1". An empty folder with nearly the same name
 +	// next to it looks like a drive without files. rmdir only removes an empty one.
-+	if (mount_point_index > 0 && Removable)
++	if ((mount_point_index > 0 || already_added) && Removable)
 +		rmdir(Mount_Point.c_str());
- 	return (mount_point_index > 0);
++	return (mount_point_index > 0 || already_added);
  }
  
-@@ -3368,6 +3372,8 @@
+ void TWPartition::Find_Actual_Block_Device(void) {
+@@ -3368,6 +3378,8 @@
  			if (TWFunc::Path_Exists(Dev)) {
  				Is_Present = true;
  				Can_Be_Mounted = true;
