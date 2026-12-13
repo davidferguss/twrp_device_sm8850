@@ -1,0 +1,102 @@
+Subject: sideload: give MTP back its USB and install the zip only once
+
+The command line sideload did not stop MTP first. Restoring the mtp,adb
+config then waited for an MTP server that never reports ready again, and
+USB stayed off. It also installed the zip a second time after it was gone,
+which turned every successful sideload into a failure.
+
+--- a/openrecoveryscript.cpp
++++ b/openrecoveryscript.cpp
+@@ -380,10 +380,12 @@
+ 				DataManager::SetValue("tw_action_text2", gui_parse_text("{@sideload}"));
+ 				install_cmd = -1;
+ 
+-				int wipe_cache = 0;
+ 				string result;
+ 
+ 				gui_msg("start_sideload=Starting ADB sideload feature...");
++				// The running MTP server would not report ready again when the
++				// USB config is restored, so stop it first, like the GUI does.
++				bool mtp_was_enabled = TWFunc::Toggle_MTP(false);
+ 
+ 				Device::BuiltinAction reboot_action = Device::REBOOT_BOOTLOADER;
+ 				ret_val = twrp_sideload("/", &reboot_action);
+@@ -391,12 +393,8 @@
+ 					if (ret_val == -2)
+ 						gui_err("need_new_adb=You need adb 1.0.32 or newer to sideload to this device.");
+ 					ret_val = 1; // failure
+-				} else if (TWinstall_zip(FUSE_SIDELOAD_HOST_PATHNAME, &wipe_cache) == 0) {
+-					if (wipe_cache)
+-						PartitionManager.Wipe_By_Path("/cache");
+-				} else {
+-					ret_val = 1; // failure
+ 				}
++				// twrp_sideload() has already installed the zip
+ 				PartitionManager.Unlock_Block_Partitions();
+ 				PartitionManager.Update_System_Details();
+ 				sideload = 1; // Causes device to go to the home screen afterwards
+@@ -412,6 +410,8 @@
+ 					waitpid(sideload_child_pid, &status, 0);
+ 				}
+ 				property_set("ctl.start", "adbd");
++				if (mtp_was_enabled)
++					TWFunc::Toggle_MTP(true);
+ 				gui_msg("done=Done.");
+ 			} else if (strcmp(command, "fixperms") == 0 || strcmp(command, "fixpermissions") == 0 || strcmp(command, "fixcontexts") == 0) {
+ 				ret_val = PartitionManager.Fix_Contexts();
+--- a/twrpinstall/adb_install.cpp
++++ b/twrpinstall/adb_install.cpp
+@@ -29,6 +29,7 @@
+ #include <unistd.h>
+ 
+ #include <atomic>
++#include <chrono>
+ #include <functional>
+ #include <map>
+ #include <utility>
+@@ -61,9 +62,11 @@
+   return child;
+ }
+ 
+-static bool SetUsbConfig(const std::string& state) {
+-  android::base::SetProperty("sys.usb.config", state);
+-  return android::base::WaitForProperty("sys.usb.state", state);
++static bool SetUsbConfig(
++    const std::string& state,
++    std::chrono::milliseconds timeout = std::chrono::milliseconds::max()) {
++  return android::base::SetProperty("sys.usb.config", state) &&
++         android::base::WaitForProperty("sys.usb.state", state, timeout);
+ }
+ 
+ // Parses the minadbd command in |message|; returns MinadbdCommand::kError upon errors.
+@@ -338,9 +341,11 @@
+   int twrp_sideload(const char* install_file, Device::BuiltinAction* reboot_action) {
+ 
+   // Save the usb state to restore after the sideload operation.
+-  std::string usb_state = android::base::GetProperty("sys.usb.state", "none");
++  // Read the requested config: the state may still be the one before stopping MTP.
++  const std::string usb_state = android::base::GetProperty("sys.usb.config", "none");
+   // Clean up state and stop adbd.
+-  if (usb_state != "none" && !SetUsbConfig("none")) {
++  if ((usb_state != "none" || android::base::GetProperty("sys.usb.state", "none") != "none") &&
++      !SetUsbConfig("none")) {
+     LOG(ERROR) << "Failed to clear USB config";
+     return INSTALL_ERROR;
+   }
+@@ -365,12 +370,14 @@
+ 
+   // Clean up before switching to the older state, for example setting the state
+   // to none sets sys/class/android_usb/android0/enable to 0.
+-  if (!SetUsbConfig("none")) {
++  // Do not wait forever: the caller has to finish even if USB does not come back.
++  constexpr auto kUsbRestoreTimeout = std::chrono::seconds(5);
++  if (!SetUsbConfig("none", kUsbRestoreTimeout)) {
+     LOG(ERROR) << "Failed to clear USB config";
+   }
+ 
+   if (usb_state != "none") {
+-    if (!SetUsbConfig(usb_state)) {
++    if (!SetUsbConfig(usb_state, kUsbRestoreTimeout)) {
+       LOG(ERROR) << "Failed to set USB config to " << usb_state;
+     }
+   }
