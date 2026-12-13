@@ -1,5 +1,7 @@
 #!/system/bin/sh
 # Start NXP eSE/Weaver in the order used by the working Xiaomi 17 Pro Max TWRP.
+# From MissMyTime/twrp_device_sm8850 (Apache-2.0). Changed here: ext4 system
+# images, any Android release from 16 on, and waiting for the ROM modules.
 
 LOG=/tmp/recovery.log
 
@@ -50,6 +52,17 @@ wait_security_patch_override() {
     return 1
 }
 
+wait_rom_modules() {
+    i=0
+    while [ "$i" -lt 200 ]; do
+        [ "$(getprop twrp.modules.loaded)" = "true" ] && return 0
+        sleep 0.1
+        i=$((i + 1))
+    done
+    log_msg "ROM modules not reported as loaded; continuing"
+    return 1
+}
+
 pin_installed_android_release() {
     mount_point=/mnt/myron_keymint_system
     slot="$(getprop ro.boot.slot_suffix)"
@@ -57,14 +70,14 @@ pin_installed_android_release() {
     i=0
 
     mkdir -p "$mount_point"
-    while [ "$i" -lt 50 ]; do
+    while [ "$i" -lt 100 ]; do
         for prop_file in \
             /system_root/system/build.prop \
             /system_root/build.prop; do
             [ -r "$prop_file" ] || continue
             release="$(sed -n 's/^ro.build.version.release=//p' "$prop_file" | head -n 1)"
             case "$release" in
-                16|17) break 2 ;;
+                1[6-9]|2[0-9]) break 2 ;;
                 *) release="" ;;
             esac
         done
@@ -74,14 +87,15 @@ pin_installed_android_release() {
             /dev/block/mapper/system \
             "/dev/block/by-name/system${slot}"; do
             [ -b "$block" ] || continue
-            if mount -t erofs -o ro "$block" "$mount_point" 2>/dev/null; then
+            if mount -t erofs -o ro "$block" "$mount_point" 2>/dev/null || \
+               mount -t ext4 -o ro "$block" "$mount_point" 2>/dev/null; then
                 for prop_file in \
                     "$mount_point/system/build.prop" \
                     "$mount_point/build.prop"; do
                     [ -r "$prop_file" ] || continue
                     release="$(sed -n 's/^ro.build.version.release=//p' "$prop_file" | head -n 1)"
                     case "$release" in
-                        16|17) break ;;
+                        1[6-9]|2[0-9]) break ;;
                         *) release="" ;;
                     esac
                 done
@@ -95,7 +109,7 @@ pin_installed_android_release() {
     done
 
     case "$release" in
-        16|17)
+        1[6-9]|2[0-9])
             /system/bin/resetprop ro.build.version.release "$release"
             /system/bin/resetprop ro.build.version.release_or_codename "$release"
             setprop twrp.myron.installed_android_release "$release"
@@ -118,9 +132,8 @@ restart_keymint_environment() {
     fi
 
     # KeyMint is started by the vendor rc during 'on init', before recovery has
-    # replaced the rollback-resistant 2099 patch properties. Stop it before any
-    # decrypt request, wait for TWRP's real patch override, then start KeyMint
-    # and Keystore2 once with the installed OS environment.
+    # replaced the rollback-resistant 2099 patch properties. Restart KeyMint and
+    # Keystore2 once with the installed OS environment, before any decrypt.
     stop keystore2
     stop vendor.keymint
 
@@ -132,8 +145,6 @@ restart_keymint_environment() {
         setprop twrp.myron.nxp_gate_error keymint_stop_timeout
         log_msg "vendor.keymint did not stop before environment refresh"
     fi
-
-    wait_security_patch_override || true
 
     start vendor.keymint
     if ! wait_running vendor.keymint 10; then
@@ -164,6 +175,10 @@ log_msg "start"
 # must see the installed OS release. Otherwise it requests a key upgrade that
 # recovery deliberately refuses to persist. Read only the current-slot system;
 # never import another device's security files or write an upgraded key blob.
+#
+# The recovery maps super, reads the ROM patches and loads the ROM modules first.
+wait_security_patch_override || true
+wait_rom_modules || true
 pin_installed_android_release
 restart_keymint_environment
 

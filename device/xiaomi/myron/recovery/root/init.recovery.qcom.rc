@@ -67,6 +67,9 @@ on boot
     # performance mode through recovery.perf.mode.
     setprop recovery.perf.mode 0
 
+    # Thermal zone numbers depend on the ROM
+    exec u:r:recovery:s0 root root -- /system/bin/myron-cpu-temp.sh
+
     # ADB over USB
     setprop sys.usb.config adb
     setprop sys.usb.configfs 1
@@ -133,6 +136,7 @@ on property:twrp.modules.loaded=true
     insmod /tmp/vendor/lib/modules/nxp-nci.ko
 
     # Touch: force normal coordinate reporting mode (disable raw/THP)
+    exec u:r:recovery:s0 root root -- /system/bin/myron-touch-fallback.sh
     wait /sys/class/touch/touch_dev/enable_touch_raw
     start touch-raw-guard
 

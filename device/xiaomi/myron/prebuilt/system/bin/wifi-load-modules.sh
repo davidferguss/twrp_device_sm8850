@@ -32,6 +32,7 @@ mount_runtime_partition() {
     mount -o ro "$block_device" "$mount_point" >> "$LOG_FILE" 2>&1 && return 0
     mount -t erofs -o ro "$block_device" "$mount_point" >> "$LOG_FILE" 2>&1 && return 0
     mount -t ext4 -o ro "$block_device" "$mount_point" >> "$LOG_FILE" 2>&1 && return 0
+    mount -t ext4 -o ro "$block_device" "$mount_point" >> "$LOG_FILE" 2>&1 && return 0
   done
 
   echo "mount failed: $mount_point" >> "$LOG_FILE"

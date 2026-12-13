@@ -338,7 +338,6 @@ TW_H_OFFSET := 0
 #   non-touch devices include uinput-xiaomi
 #   Haptics use qcom-hv-haptics input FF device.
 # -----------------------------------------------------------------------------
-TW_CUSTOM_TOUCH_DEVICE := "/dev/input/event7"
 TW_INPUT_BLACKLIST := "hbtp_vm:uinput-xiaomi"
 
 TW_NO_LEGACY_PROPS := true
@@ -374,7 +373,8 @@ TW_USE_BATTERY_SYSFS_STATS := true
 TW_BATTERY_SYSFS_WAIT_SECONDS := 8
 
 TW_USE_LEGACY_BATTERY_SERVICES := true
-TW_CUSTOM_CPU_TEMP_PATH := "/sys/class/thermal/thermal_zone68/temp"
+# Zone numbers change between ROMs; myron-cpu-temp.sh links the right one.
+TW_CUSTOM_CPU_TEMP_PATH := "/dev/myron_cpu_temp"
 
 # -----------------------------------------------------------------------------
 # 16. Vendor modules
@@ -392,20 +392,19 @@ TW_CUSTOM_CPU_TEMP_PATH := "/sys/class/thermal/thermal_zone68/temp"
 # -----------------------------------------------------------------------------
 TW_LOAD_VENDOR_MODULES := "qmi_helpers.ko qcom_glink.ko qcom_glink_smem.ko qcom_smd.ko rproc_qcom_common.ko qcom_pdr_msg.ko pdr_interface.ko qcom_sysmon.ko qcom_q6v5.ko qcom_ramdump.ko qcom_va_minidump.ko qcom_pil_info.ko qcom_q6v5_pas.ko q6_pdr_dlkm.ko q6_notifier_dlkm.ko snd_event_dlkm.ko gpr_dlkm.ko spf_core_dlkm.ko adsp_loader_dlkm.ko q6_dlkm.ko pcie-pdc.ko pci-msm-drv.ko mhi.ko wcd_usbss_i2c.ko usb_f_gsi.ko dwc3-msm.ko repeater.ko redriver.ko ipam.ko gsim.ko rmnet_mem.ko smem-mailbox.ko libarc4.ko rfkill.ko cfg80211.ko mac80211.ko wlan_firmware_service.ko cnss_prealloc.ko cnss_utils.ko cnss_nl.ko cnss_plat_ipc_qmi_svc.ko cnss2.ko qca_cld3_peach_v2.ko qti_pmic_glink.ko qti_battery_charger.ko panel_event_notifier.ko gh_irq_lend.ko xiaomi_touch.ko focaltech_touch_3683.ko swr_dlkm.ko mca_sysfs.ko mca_event.ko mca_log.ko mca_parse_dts.ko mca_charge_mievent.ko mca_protocol_class.ko mca_protocol_qc_class.ko mca_platform_bc12_class.ko mca_platform_buckchg_class.ko mca_strategy_class.ko mca_adsp_glink.ko mca_qcom_subpmic_proxy.ko leds-qcom-flash.ko leds-qpnp-vibrator-ldo.ko qcom-hv-haptics.ko swr_haptics_dlkm.ko smcinvoke_dlkm.ko qsee_ipc_irq_bridge.ko"
 TW_LOAD_VENDOR_MODULES_EXCLUDE_GKI := true
-TW_LOAD_PREBUILT_MODULES_AT_FIRST := true
 
 # -----------------------------------------------------------------------------
 # 17. Localization / device defaults
 # -----------------------------------------------------------------------------
-TW_DEFAULT_LANGUAGE := zh_CN
+TW_DEFAULT_LANGUAGE := en
 TW_EXTRA_LANGUAGES := true
 TW_HAS_EDL_MODE := false
 # TW_SUPPORT_INPUT_AIDL_HAPTICS := true
 # TW_SUPPORT_INPUT_AIDL_HAPTICS_FIX_OFF := true
 TW_USE_SERIALNO_PROPERTY_FOR_DEVICE_ID := true
 TW_BACKUP_EXCLUSIONS := /data/fonts
-TW_DEVICE_VERSION := Redmi_K90_Pro_Max
-TW_DEFAULT_TIMEZONE := "Asia/Shanghai"
+TW_DEVICE_VERSION := myron
+TW_DEFAULT_TIMEZONE := "UTC"
 
 # -----------------------------------------------------------------------------
 # 18. SELinux

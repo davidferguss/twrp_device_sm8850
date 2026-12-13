@@ -814,6 +814,7 @@ void TWPartitionManager::Decrypt_Data() {
 				Mount_By_Path(Decrypt_Data->Key_Directory, false);
 		if (!Decrypt_Data->Key_Directory.empty()) {
 			Set_Crypto_Type("file");
+			Run_Pre_Decrypt_Hook();
 			LOGINFO("Metadata decrypt setup: block='%s', mount='%s', fs='%s', key_dir='%s'\n",
 				Decrypt_Data->Actual_Block_Device.c_str(), Decrypt_Data->Mount_Point.c_str(),
 				Decrypt_Data->Current_File_System.c_str(), Decrypt_Data->Key_Directory.c_str());
