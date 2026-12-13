@@ -69,7 +69,7 @@ which turned every successful sideload into a failure.
  }
  
  // Parses the minadbd command in |message|; returns MinadbdCommand::kError upon errors.
-@@ -338,9 +341,11 @@
+@@ -338,13 +341,22 @@
    int twrp_sideload(const char* install_file, Device::BuiltinAction* reboot_action) {
  
    // Save the usb state to restore after the sideload operation.
@@ -83,7 +83,18 @@ which turned every successful sideload into a failure.
      LOG(ERROR) << "Failed to clear USB config";
      return INSTALL_ERROR;
    }
-@@ -365,12 +370,14 @@
+ 
++  // adbd unbinds the USB controller when its endpoints are closed. If it is still
++  // ending when minadbd has bound it, USB is switched off and sideload never starts.
++  if (!android::base::WaitForProperty("init.svc.adbd", "stopped", std::chrono::seconds(5))) {
++    LOG(ERROR) << "adbd has not stopped before sideload";
++  }
++  usleep(200000);
++
+   int install_result = INSTALL_ERROR;
+   std::map<MinadbdCommand, CommandFunction> command_map{
+   { MinadbdCommand::kInstall, std::bind(&AdbInstallPackageHandler, &install_result) },
+@@ -365,12 +377,14 @@
  
    // Clean up before switching to the older state, for example setting the state
    // to none sets sys/class/android_usb/android0/enable to 0.
