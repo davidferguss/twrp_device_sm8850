@@ -1,8 +1,8 @@
-Subject: stop MTP while a USB drive is connected and start it again afterwards
+Subject: mount USB drives when connected, and stop MTP while they are in use
 
 --- a/partitionmanager.cpp
 +++ b/partitionmanager.cpp
-@@ -122,6 +122,12 @@
+@@ -122,6 +122,24 @@
  	TWFunc::Exec_Cmd(cmd, false);
  }
  
@@ -12,10 +12,22 @@ Subject: stop MTP while a USB drive is connected and start it again afterwards
 +		android::base::Trim(role) == "host";
 +}
 +
++// myron-usb-role-recover.sh binds the gadget too: it waits while this is set
++struct Mtp_Switching {
++	Mtp_Switching() { property_set("twrp.usb.mtp_switching", "1"); }
++	~Mtp_Switching() { property_set("twrp.usb.mtp_switching", "0"); }
++};
++
++static bool Usb_Gadget_Is_Bound() {
++	std::string udc;
++	return android::base::ReadFileToString("/config/usb_gadget/g1/UDC", &udc) &&
++		!android::base::Trim(udc).empty() && android::base::Trim(udc) != "none";
++}
++
  static void Get_Mtp_Adb_Usb_Ids(std::string* vendor, std::string* product) {
  	*vendor = "0x2717";
  	*product = "0xFF48";
-@@ -3153,6 +3159,14 @@
+@@ -3153,6 +3171,15 @@
  		return true;
  	}
  
@@ -26,14 +38,44 @@ Subject: stop MTP while a USB drive is connected and start it again afterwards
 +		return false;
 +	}
 +	mtp_after_usb_drive = false;
++	Mtp_Switching switching;
 +
  	int mtppipe[2];
  
  	if (pipe(mtppipe) < 0) {
-@@ -3286,6 +3300,29 @@
+@@ -3241,12 +3268,12 @@
+ 				usleep(2500000);
+ 				std::string retry_cmd = "sh -c 'echo " + std::string(controller) +
+ 					" > /config/usb_gadget/g1/UDC'";
+-				if (TWFunc::Exec_Cmd(retry_cmd, false) != 0) {
+-					LOGERR("MTP: delayed composite UDC bind failed; restoring adb-only mode\n");
+-					Disable_MTP();
+-					return false;
++				// The write also fails when the gadget is already bound: what counts
++				// is the result
++				for (int i = 0; i < 3 && !Usb_Gadget_Is_Bound(); i++) {
++					TWFunc::Exec_Cmd(retry_cmd, false);
++					usleep(700000);
+ 				}
+-				usleep(500000);
+ 				if (!android::base::ReadFileToString("/config/usb_gadget/g1/UDC", &udc) ||
+ 					android::base::Trim(udc).empty() || android::base::Trim(udc) == "none") {
+ 					LOGERR("MTP: delayed composite UDC bind did not persist; restoring adb-only mode\n");
+@@ -3286,6 +3313,40 @@
  #endif
  }
  
++void TWPartitionManager::Mount_USB_Drive(const string& Mount_Point) {
++	std::vector<TWPartition*>::iterator iter;
++
++	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
++		if ((*iter)->Is_SubPartition && (*iter)->SubPartition_Of == Mount_Point && (*iter)->Removable) {
++			if ((*iter)->Mount(false))
++				LOGINFO("Mounted '%s' (%s)\n", (*iter)->Mount_Point.c_str(), (*iter)->Current_File_System.c_str());
++		}
++	}
++}
++
 +void TWPartitionManager::Pause_MTP_For_USB_Drive(void) {
 +#ifdef TW_HAS_MTP
 +	if (!mtppid)
@@ -60,12 +102,24 @@ Subject: stop MTP while a USB drive is connected and start it again afterwards
  bool TWPartitionManager::Disable_MTP(void) {
  	char old_value[PROPERTY_VALUE_MAX];
  	property_set("sys.usb.ffs.mtp.ready", "0");
-@@ -3840,12 +3877,15 @@
+@@ -3807,7 +3868,8 @@
+ 		if ((*iter)->Is_SubPartition && (*iter)->SubPartition_Of == Mount_Point) {
+ 			TWPartition *part = *iter;
+ 			LOGINFO("%s was removed by uevent data\n", (*iter)->Mount_Point.c_str());
+-			(*iter)->UnMount(false);
++			// The drive is gone, so a busy mount point must not stay behind
++			(*iter)->UnMount(false, MNT_DETACH);
+ 			rmdir((*iter)->Mount_Point.c_str());
+ 			iter = Partitions.erase(iter);
+ 			delete part;
+@@ -3840,12 +3902,17 @@
  						LOGINFO("No adopted storage so finding actual block device\n");
  						(*iter)->Find_Actual_Block_Device();
  					}
-+					if ((*iter)->Removable)
++					if ((*iter)->Removable) {
++						Mount_USB_Drive((*iter)->Mount_Point);
 +						Pause_MTP_For_USB_Drive();
++					}
  					return;
  				} else if (uevent_data.action == "remove") {
  					(*iter)->Is_Present = false;
@@ -78,10 +132,11 @@ Subject: stop MTP while a USB drive is connected and start it again afterwards
  			}
 --- a/partitions.hpp
 +++ b/partitions.hpp
-@@ -371,6 +371,9 @@
+@@ -371,6 +371,10 @@
  	void Output_Storage_Fstab();                                              // Creates a /cache/recovery/storage.fstab file with a list of all potential storage locations for app use
  	bool Enable_MTP();                                                        // Enables MTP
  	void Add_All_MTP_Storage();                                               // Adds all storage objects for MTP
++	void Mount_USB_Drive(const string& Mount_Point);                          // Mounts a USB drive that was just connected
 +	void Pause_MTP_For_USB_Drive();                                           // Stops MTP while a USB drive uses the port
 +	void Resume_MTP_After_USB_Drive();                                        // Starts it again once the drive is removed
 +	bool mtp_after_usb_drive = false;                                         // MTP has to start when the USB drive is removed

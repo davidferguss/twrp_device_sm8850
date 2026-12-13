@@ -34,6 +34,17 @@ udc_state() {
     fi
 }
 
+# Recovery binds the gadget by itself while it starts MTP. Doing it here at the
+# same time makes both fail, and MTP stays off.
+wait_for_mtp_switch() {
+    wait_count=0
+    while [ "$(getprop twrp.usb.mtp_switching)" = 1 ] && [ "$wait_count" -lt 20 ]; do
+        wait_count=$((wait_count + 1))
+        sleep 1
+    done
+    [ "$wait_count" = 0 ] || sleep 2
+}
+
 rebind_current_composite() {
     log_line "rebinding existing $config composite on $controller"
     if [ -w "$UDC" ]; then
@@ -145,6 +156,7 @@ while true; do
             alone=0
             if [ "$seen_host" = 1 ]; then
                 sleep 2
+                wait_for_mtp_switch
                 role=$(cat "$ROLE" 2>/dev/null)
                 if [ "$role" != device ] && [ "$role" != peripheral ]; then
                     sleep 1
@@ -183,6 +195,7 @@ while true; do
                 # the phone; with a charger it never does, so keep MTP as it is.
                 seen_none=0
                 sleep 3
+                wait_for_mtp_switch
                 controller=$(getprop sys.usb.controller)
                 [ -n "$controller" ] || controller=$(getprop ro.boot.usbcontroller)
                 config=$(getprop sys.usb.config)
