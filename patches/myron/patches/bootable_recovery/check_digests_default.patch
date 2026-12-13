@@ -1,0 +1,11 @@
+--- a/data.cpp
++++ b/data.cpp
+@@ -795,7 +795,7 @@
+ 	mPersist.SetValue(TW_TIME_ZONE_VAR, "CST6CDT,M3.2.0,M11.1.0");
+ 	mPersist.SetValue(TW_GUI_SORT_ORDER, "1");
+ 	mPersist.SetValue(TW_RM_RF_VAR, "0");
+-	mPersist.SetValue(TW_SKIP_DIGEST_CHECK_VAR, "0");
++	mPersist.SetValue(TW_SKIP_DIGEST_CHECK_VAR, "1"); // despite its name, 1 means check
+ 	mPersist.SetValue(TW_SKIP_DIGEST_CHECK_ZIP_VAR, "1");
+ 	mPersist.SetValue(TW_SKIP_DIGEST_GENERATE_VAR, "0");
+ 	mPersist.SetValue(TW_SDEXT_SIZE, "0");

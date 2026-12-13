@@ -1,0 +1,20 @@
+--- a/openrecoveryscript.cpp
++++ b/openrecoveryscript.cpp
+@@ -207,7 +207,7 @@
+ 				// Restore
+ 				DataManager::SetValue("tw_action_text2", gui_parse_text("{@restore}"));
+ 				PartitionManager.Mount_All_Storage();
+-				DataManager::SetValue(TW_SKIP_DIGEST_CHECK_VAR, 0);
++				DataManager::SetValue(TW_SKIP_DIGEST_CHECK_VAR, 1); // despite its name, 1 means check
+ 				char folder_path[512], partitions[512];
+ 
+ 				string val = value, restore_folder, restore_partitions;
+@@ -290,7 +290,7 @@
+ 							Restore_List += "/sd-ext;";
+ 							gui_msg("sdext=SD-EXT");
+ 						} else if (value2[i] == 'M' || value2[i] == 'm') {
+-							DataManager::SetValue(TW_SKIP_DIGEST_CHECK_VAR, 1);
++							DataManager::SetValue(TW_SKIP_DIGEST_CHECK_VAR, 0);
+ 							gui_msg("digest_check_skip=Digest check skip is on");
+ 						}
+ 					}
