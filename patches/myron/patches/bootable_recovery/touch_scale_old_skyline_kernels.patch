@@ -1,0 +1,71 @@
+--- a/minuitwrp/events.cpp
++++ b/minuitwrp/events.cpp
+@@ -24,6 +24,7 @@
+ #include <sys/types.h>
+ #include <sys/stat.h>
+ #include <sys/ioctl.h>
++#include <sys/utsname.h>
+ #include <errno.h>
+ #include <unistd.h>
+ #include <stdio.h>
+@@ -125,6 +126,7 @@
+ 
+     struct position p, mt_p;
+     int down;
++    int coarse_touch;
+ };
+ 
+ static struct pollfd ev_fds[MAX_DEVICES];
+@@ -368,6 +370,36 @@
+     return str;
+ }
+ 
++// The FocalTech driver of the first Skyline kernels for myron announces 100
++// units per pixel but reports 16 in normal (not THP) mode, so every touch ends
++// in the top left corner. A position that 16 units per pixel cannot reach
++// proves that the driver is correct.
++#define MYRON_MAX_X         119999
++#define MYRON_MAX_Y         260799
++#define MYRON_COARSE_MAX_X  (1200 * 16 - 1)
++#define MYRON_COARSE_MAX_Y  (2608 * 16 - 1)
++
++static int myron_has_coarse_touch(const struct ev *e)
++{
++    struct utsname u;
++
++    return strcmp(e->deviceName, "Xiaomi_Touch_Input_0") == 0 &&
++           e->mt_p.xi.maximum == MYRON_MAX_X && e->mt_p.yi.maximum == MYRON_MAX_Y &&
++           uname(&u) == 0 && strstr(u.release, "Skyline") != NULL;
++}
++
++static void myron_fix_coarse_touch(struct ev *e)
++{
++    static int driver_is_correct = 0;
++
++    if (!e->coarse_touch)
++        return;
++    if (e->mt_p.x > MYRON_COARSE_MAX_X || e->mt_p.y > MYRON_COARSE_MAX_Y)
++        driver_is_correct = 1;
++    e->mt_p.xi.maximum = driver_is_correct ? MYRON_MAX_X : MYRON_COARSE_MAX_X;
++    e->mt_p.yi.maximum = driver_is_correct ? MYRON_MAX_Y : MYRON_COARSE_MAX_Y;
++}
++
+ static int vk_init(struct ev *e)
+ {
+     char vk_path[PATH_MAX] = "/sys/board_properties/virtualkeys.";
+@@ -459,6 +491,7 @@
+     ioctl(e->fd->fd, EVIOCGABS(ABS_MT_POSITION_X), &e->mt_p.xi);
+     ioctl(e->fd->fd, EVIOCGABS(ABS_MT_POSITION_Y), &e->mt_p.yi);
+     e->mt_p.synced = 0;
++    e->coarse_touch = myron_has_coarse_touch(e);
+ #ifdef _EVENT_LOGGING
+     printf("EV: MT minX: %d  maxX: %d  minY: %d  maxY: %d\n", e->mt_p.xi.minimum, e->mt_p.xi.maximum, e->mt_p.yi.minimum, e->mt_p.yi.maximum);
+ #endif
+@@ -883,6 +916,7 @@
+     }
+     else if (e->mt_p.synced & 0x03)
+     {
++        myron_fix_coarse_touch(e);
+         vk_tp_to_screen(&e->mt_p, &x, &y);
+     }
+     else
