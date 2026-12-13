@@ -69,7 +69,25 @@ which turned every successful sideload into a failure.
  }
  
  // Parses the minadbd command in |message|; returns MinadbdCommand::kError upon errors.
-@@ -338,13 +341,22 @@
+@@ -278,8 +281,8 @@
+ static void CreateMinadbdServiceAndExecuteCommands(
+     const std::map<MinadbdCommand, CommandFunction>& command_map,
+     bool rescue_mode __unused, std::string install_file __unused) {
+-  signal(SIGPIPE, SIG_IGN);
+-
++  // Recovery already ignores SIGPIPE. Do not restore the default afterwards: the
++  // adb client that asked for sideload is gone, and answering it would kill recovery.
+   android::base::unique_fd recovery_socket;
+   android::base::unique_fd minadbd_socket;
+   if (!android::base::Socketpair(AF_UNIX, SOCK_STREAM, 0, &recovery_socket, &minadbd_socket)) {
+@@ -331,20 +334,27 @@
+       LOG(ERROR) << "\n(adbd status " << WEXITSTATUS(status) << ")";
+     }
+   }
+-
+-  signal(SIGPIPE, SIG_DFL);
+ }
+ 
    int twrp_sideload(const char* install_file, Device::BuiltinAction* reboot_action) {
  
    // Save the usb state to restore after the sideload operation.
@@ -94,7 +112,7 @@ which turned every successful sideload into a failure.
    int install_result = INSTALL_ERROR;
    std::map<MinadbdCommand, CommandFunction> command_map{
    { MinadbdCommand::kInstall, std::bind(&AdbInstallPackageHandler, &install_result) },
-@@ -365,12 +377,14 @@
+@@ -365,12 +375,14 @@
  
    // Clean up before switching to the older state, for example setting the state
    // to none sets sys/class/android_usb/android0/enable to 0.
