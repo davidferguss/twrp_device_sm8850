@@ -5,7 +5,57 @@
  			PartitionManager.Unmap_Super_Devices();
  		}
 +		// Not before: fastbootd cannot open a logical partition that is still mapped
-+		android::base::SetProperty("sys.usb.config", "fastboot");
++		TWFunc::Switch_USB_Config("fastboot");
  
  		gui_msg(Msg("fastboot_console_msg=Entered Fastboot mode..."));
  		// Check for and run startup script if script exists
+--- a/twrp-functions.cpp
++++ b/twrp-functions.cpp
+@@ -44,6 +44,7 @@
+ #include <android-base/strings.h>
+ #include <android-base/chrono_utils.h>
+ #include <android-base/properties.h>
++#include <chrono>
+ 
+ #include "twrp-functions.hpp"
+ #include "abx-functions.hpp"
+@@ -206,6 +207,20 @@
+ 	return 0;
+ }
+ 
++// adbd and fastbootd unbind the USB controller when they close their endpoints.
++// One that is still ending would switch off the mode that has just been set.
++void TWFunc::Switch_USB_Config(const string& config) {
++	android::base::SetProperty("sys.usb.config", "none");
++	android::base::WaitForProperty("sys.usb.state", "none", std::chrono::seconds(10));
++	for (const char* service : {"init.svc.adbd", "init.svc.fastbootd"}) {
++		if (!android::base::GetProperty(service, "").empty() &&
++			!android::base::WaitForProperty(service, "stopped", std::chrono::seconds(10)))
++			LOGINFO("Switch_USB_Config: %s has not stopped\n", service);
++	}
++	usleep(200000);
++	android::base::SetProperty("sys.usb.config", config);
++}
++
+ bool TWFunc::Path_Exists(string Path) {
+ 	struct stat st;
+ 	return stat(Path.c_str(), &st) == 0;
+--- a/gui/action.cpp
++++ b/gui/action.cpp
+@@ -2470,14 +2470,12 @@
+ 
+ 
+ int GUIAction::enableadb(std::string arg __unused) {
+-	android::base::SetProperty("sys.usb.config", "none");
+-	android::base::SetProperty("sys.usb.config", "adb");
++	TWFunc::Switch_USB_Config("adb");
+ 	return 0;
+ }
+ 
+ int GUIAction::enablefastboot(std::string arg __unused) {
+-	android::base::SetProperty("sys.usb.config", "none");
+-	android::base::SetProperty("sys.usb.config", "fastboot");
++	TWFunc::Switch_USB_Config("fastboot");
+ 	return 0;
+ }
+ 

@@ -9,3 +9,13 @@
  			DataManager::SetValue("tw_enable_adb", 0);
  			DataManager::SetValue("tw_enable_fastboot", 1);
  		} else if (args[index].find(UPDATE_PACKAGE) != std::string::npos || args[index].find(SPECIAL_UPDATE_PACKAGE) != std::string::npos) {
+--- a/twrp-functions.hpp
++++ b/twrp-functions.hpp
+@@ -64,6 +64,7 @@
+ 	static int Exec_Cmd(const string& cmd, bool Show_Errors = true);            //execute a command, displays an error to the GUI if Show_Errors is true, Show_Errors is true by default
+ 	static int Wait_For_Child(pid_t pid, int *status, string Child_Name, bool Show_Errors = true); // Waits for pid to exit and checks exit status, displays an error to the GUI if Show_Errors is true which is the default
+ 	static int Wait_For_Child_Timeout(pid_t pid, int *status, const string& Child_Name, int timeout); // Waits for a pid to exit until the timeout is hit. If timeout is hit, kill the chilld.
++	static void Switch_USB_Config(const string& config);                        // Changes the USB mode once the daemon of the old mode has ended
+ 	static bool Path_Exists(string Path);                                       // Returns true if the path exists
+ 	static Archive_Type Get_File_Type(string fn);                               // Determines file type, 0 for unknown, 1 for gzip, 2 for OAES encrypted
+ 	static int Try_Decrypting_File(string fn, string password); // -1 for some error, 0 for failed to decrypt, 1 for decrypted, 3 for decrypted and found gzip format
