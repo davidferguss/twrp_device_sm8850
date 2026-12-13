@@ -182,6 +182,12 @@ wait_rom_modules || true
 pin_installed_android_release
 restart_keymint_environment
 
+# Gatekeeper starts during 'on init', before qseecomd has registered its
+# listeners (RPMB, secure files). Give it a fresh session now that they are up.
+stop vendor.gatekeeper_default
+wait_stopped vendor.gatekeeper_default 50 || true
+start vendor.gatekeeper_default
+
 # Keep NXP StrongBox stopped in recovery; Weaver is enough for credential flow.
 stop vendor.keymint-strongbox
 
