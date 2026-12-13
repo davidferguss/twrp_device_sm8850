@@ -1,0 +1,78 @@
+Subject: read all waiting kernel events at once, so that USB drives appear without delay
+
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -3879,6 +3879,31 @@
+ 	}
+ }
+ 
++// The event of a new drive can be read before ueventd creates the nodes of its
++// partitions in /dev/block. The kernel lists them in /sys before sending it.
++static void Wait_For_Block_Nodes(const string& disk) {
++	std::vector<string> nodes;
++	nodes.push_back("/dev/block/" + disk);
++	DIR* d = opendir(("/sys/block/" + disk).c_str());
++	if (d != NULL) {
++		struct dirent* de;
++		while ((de = readdir(d)) != NULL) {
++			if (strncmp(de->d_name, disk.c_str(), disk.size()) == 0)
++				nodes.push_back("/dev/block/" + string(de->d_name));
++		}
++		closedir(d);
++	}
++	for (int i = 0; i < 100; i++) { // up to 2 seconds
++		bool all = true;
++		for (size_t n = 0; n < nodes.size(); n++)
++			all = all && access(nodes[n].c_str(), F_OK) == 0;
++		if (all)
++			return;
++		usleep(20000);
++	}
++	LOGINFO("The nodes of '%s' are not complete\n", disk.c_str());
++}
++
+ void TWPartitionManager::Handle_Uevent(const Uevent_Block_Data& uevent_data) {
+ 	std::vector<TWPartition*>::iterator iter;
+ 
+@@ -3898,6 +3923,8 @@
+ 					(*iter)->Alternate_Block_Device = (*iter)->Primary_Block_Device;
+ 					(*iter)->Is_Present = true;
+ 					LOGINFO("Found a match '%s' '%s'\n", uevent_data.block_device.c_str(), device.c_str());
++					if ((*iter)->Removable)
++						Wait_For_Block_Nodes(uevent_data.block_device);
+ 					if (!Decrypt_Adopted()) {
+ 						LOGINFO("No adopted storage so finding actual block device\n");
+ 						(*iter)->Find_Actual_Block_Device();
+@@ -3990,19 +4017,19 @@
+ void TWPartitionManager::read_uevent() {
+ 	char buf[1024];
+ 
+-	int len = recv(uevent_pfd.fd, buf, sizeof(buf), MSG_DONTWAIT);
+-	if (len == -1) {
+-		LOGINFO("recv error on uevent\n");
+-		return;
+-	}
+-	/*int i = 0; // Print all uevent output for test /debug
+-	while (i<len) {
+-		printf("%s\n", buf+i);
+-		i += strlen(buf+i)+1;
+-	}*/
+-	Uevent_Block_Data uevent_data = get_event_block_values(buf, len);
+-	if (uevent_data.subsystem == "block" && uevent_data.type == "disk") {
+-		PartitionManager.Handle_Uevent(uevent_data);
++	// Read all the events that are waiting. With the screen idle this function runs
++	// once per second, and connecting a drive sends more than ten events: reading
++	// one per call makes the drive appear many seconds late.
++	for (int i = 0; i < 512 && uevent_pfd.fd > 0; i++) {
++		int len = recv(uevent_pfd.fd, buf, sizeof(buf), MSG_DONTWAIT);
++		if (len <= 0) {
++			if (len < 0 && errno != EAGAIN && errno != EINTR)
++				LOGINFO("recv error on uevent: %s\n", strerror(errno));
++			return;
++		}
++		Uevent_Block_Data uevent_data = get_event_block_values(buf, len);
++		if (uevent_data.subsystem == "block" && uevent_data.type == "disk")
++			PartitionManager.Handle_Uevent(uevent_data);
+ 	}
+ }
+ 
