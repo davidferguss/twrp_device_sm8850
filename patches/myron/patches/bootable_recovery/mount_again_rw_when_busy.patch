@@ -1,0 +1,15 @@
+--- a/partition.cpp
++++ b/partition.cpp
+@@ -1723,7 +1723,11 @@
+ 
+ 	if (!exfat_mounted &&
+ 		mount(Actual_Block_Device.c_str(), Mount_Point.c_str(), mount_fs.c_str(), flags, Mount_Options.c_str()) != 0 &&
+-		mount(Actual_Block_Device.c_str(), Mount_Point.c_str(), mount_fs.c_str(), flags, NULL) != 0) {
++		mount(Actual_Block_Device.c_str(), Mount_Point.c_str(), mount_fs.c_str(), flags, NULL) != 0 &&
++		// The device is already mounted read-write somewhere else (persist is, for
++		// Gatekeeper), and the kernel refuses a second, read-only mount with EBUSY
++		(errno != EBUSY || !(flags & MS_RDONLY) ||
++		mount(Actual_Block_Device.c_str(), Mount_Point.c_str(), mount_fs.c_str(), flags & ~MS_RDONLY, NULL) != 0)) {
+ #ifdef TW_NO_EXFAT_FUSE
+ 		if (Current_File_System == "exfat") {
+ 			LOGINFO("Mounting exfat failed, trying vfat...\n");
