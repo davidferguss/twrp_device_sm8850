@@ -1,26 +1,26 @@
 # Qualcomm SM8750 / SM8850 Android 16 TWRP
 
-> 面向 Xiaomi 与 realme 新平台设备的 TWRP 3.7.1 / Android 16 设备树与源码补丁
+> TWRP 3.7.1 / Android 16 device trees and source patches for recent Xiaomi and realme platforms
 
-[![反馈](./.github/assets/discuss.svg)](https://github.com/MissMyTime/twrp_device_sm8850/issues)
+[![Feedback](./.github/assets/discuss-en.svg)](https://github.com/MissMyTime/twrp_device_sm8850/issues)
 
-本仓库提供完整设备树、公共源码修改和按机型隔离的专属补丁。构建时只应用公共补丁与目标设备补丁，避免不同厂商、不同安全后端的解密和启动配置互相混用。
+This repository provides complete device trees, shared source changes and isolated per-device patches. A build receives only the common patch set and the selected device set, preventing decryption and boot configurations from different vendors or security backends from being mixed.
 
-## 支持设备
+## Supported devices
 
-| 设备 | 代号 / 构建参数 | 设备文档 |
+| Device | Codename / build argument | Documentation |
 | --- | --- | --- |
-| Redmi K90 | `annibale` | [查看](docs/xiaomi-annibale.md) |
-| Redmi K90 Pro Max / POCO F8 Ultra | `myron` | [查看](docs/xiaomi-myron.md) |
-| Redmi K100 Pro Max | `songyuan` | [查看](docs/xiaomi-songyuan.md) |
-| Xiaomi 17 Ultra | `nezha` | [查看](docs/xiaomi-nezha.md) |
-| realme Neo8 | `RE6402L1` / `neo8` | [查看](docs/realme-neo8.md) |
+| Redmi K90 | `annibale` | [View](docs/xiaomi-annibale.md) |
+| Redmi K90 Pro Max / POCO F8 Ultra | `myron` | [View](docs/xiaomi-myron.md) |
+| Redmi K100 Pro Max | `songyuan` | [View](docs/xiaomi-songyuan.md) |
+| Xiaomi 17 Ultra | `nezha` | [View](docs/xiaomi-nezha.md) |
+| realme Neo8 | `RE6402L1` / `neo8` | [View](docs/realme-neo8.md) |
 
-以上设备均使用 A/B recovery 分区。生成的 `recovery.img` 为 ramdisk-only 镜像，应刷入当前槽位的 `recovery` 分区，不建议使用 `fastboot boot recovery.img` 临时启动。
+All listed devices use A/B recovery partitions. The generated `recovery.img` is ramdisk-only and should be flashed to the current recovery slot. Temporary boot with `fastboot boot recovery.img` is not recommended.
 
-## 快速构建
+## Quick build
 
-完整环境要求和手动构建方法见 [构建指南](docs/BUILD.md)。以下命令假设 TWRP 源码位于 `~/android/twrp`：
+See the [build guide](docs/BUILD.md) for environment requirements and manual build instructions. The example below assumes the TWRP source tree is located at `~/android/twrp`:
 
 ```bash
 cd ~/android/twrp
@@ -28,17 +28,17 @@ git clone https://github.com/MissMyTime/twrp_device_sm8850.git
 twrp_device_sm8850/scripts/build.sh myron
 ```
 
-将 `myron` 替换为目标设备的构建参数。脚本会同步对应设备树，先应用 `patches/common`，再应用目标设备补丁并开始编译。
+Replace `myron` with the target device argument. The script synchronizes the matching device tree, applies `patches/common`, applies only the selected device patches and starts the build.
 
-如需指定 Lunch target：
+To select the Lunch target explicitly:
 
 ```bash
 LUNCH_TARGET=twrp_myron-myron-eng twrp_device_sm8850/scripts/build.sh myron
 ```
 
-## 刷入
+## Flashing
 
-刷入前请确认设备代号、Bootloader 解锁状态和当前槽位，并提前备份重要数据。
+Verify the device codename, bootloader state and current slot, and back up important data before flashing.
 
 ```bash
 adb reboot bootloader
@@ -47,48 +47,48 @@ fastboot --slot=a flash recovery recovery.img
 fastboot reboot recovery
 ```
 
-示例使用槽位 `a`；请根据 `current-slot` 的实际结果修改。建议先只刷当前槽位，保留另一槽位用于回退。
+The example uses slot `a`; change it to the value reported by `current-slot`. Flashing only the current slot keeps the other slot available as a fallback.
 
-## 仓库内容
+## Repository scope
 
-- Android 16 FBE 与 metadata encryption 适配；
-- Weaver、Gatekeeper、KeyMint 和 StrongBox 接口支持；
-- Virtual A/B、动态分区与 A/B recovery 支持；
-- MTP、ADB、触摸、亮度、振动、Wi-Fi 和重启流程适配；
-- 公共补丁与设备专属补丁隔离检查。
+- Android 16 FBE and metadata-encryption support;
+- Weaver, Gatekeeper, KeyMint and StrongBox interfaces;
+- Virtual A/B, dynamic partitions and A/B recovery partitions;
+- MTP, ADB, touch, brightness, vibration, Wi-Fi and reboot adaptations;
+- isolation checks for shared and device-specific patches.
 
-具体实现、适用范围和设备差异见：
+Implementation details, supported scope and device differences are documented in:
 
-- [构建指南](docs/BUILD.md)
-- [补丁说明](docs/PATCHES.md)
+- [Build guide](docs/BUILD.md)
+- [Patch documentation](docs/PATCHES.md)
 - [Redmi K90 / annibale](docs/xiaomi-annibale.md)
 - [Redmi K90 Pro Max / myron](docs/xiaomi-myron.md)
 - [Redmi K100 Pro Max / songyuan](docs/xiaomi-songyuan.md)
 - [Xiaomi 17 Ultra / nezha](docs/xiaomi-nezha.md)
 - [realme Neo8 / RE6402L1](docs/realme-neo8.md)
 
-## 数据救援
+## Data recovery
 
-如果系统能够进入桌面，但所有应用持续提示重启后等待响应，请先不要格式化 Data。可参考 [spblob-rescue](https://github.com/MissMyTime/spblob-rescue) 判断是否属于 Synthetic Password protector 失效问题。
+If Android reaches the launcher but every app continues to report that it must wait after reboot, do not format Data immediately. See [spblob-rescue](https://github.com/MissMyTime/spblob-rescue) to determine whether the active Synthetic Password protector has failed.
 
-## 讨论与反馈
+## Discussion and feedback
 
 - [GitHub Issues](https://github.com/MissMyTime/twrp_device_sm8850/issues)
 - [POCO F8 Ultra / Redmi K90 Pro Max](https://xdaforums.com/t/twrp-3-7-1-for-poco-f8-ultra-redmi-k90-pro-max-myron-android-16-fbe-decrypt.4795272/)
 - [Xiaomi 17 Ultra](https://xdaforums.com/t/twrp-3-7-1-for-xiaomi-17-ultra-nezha-android-16-fbe-decrypt.4795275/)
 - [realme Neo8](https://xdaforums.com/t/twrp-3-7-1-for-realme-neo8-re6402l1-android-16-fbe-decrypt.4795276/)
-- [realme Neo8 4PDA 讨论帖](https://4pda.to/forum/index.php?showtopic=1109949)
+- [realme Neo8 discussion on 4PDA](https://4pda.to/forum/index.php?showtopic=1109949)
 
-## 贡献
+## Contributing
 
-新增或修改设备时，请保持公共补丁和设备专属补丁边界，并运行：
+Keep shared changes separate from per-device implementations and run:
 
 ```bash
 scripts/check-patch-isolation.sh
 ```
 
-## 致谢
+## Credits
 
 - TeamWin Recovery Project
 - Android Open Source Project
-- Qualcomm 开源项目
+- Qualcomm open-source projects
