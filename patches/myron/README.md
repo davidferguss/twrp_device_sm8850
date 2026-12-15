@@ -1,25 +1,98 @@
-# Myron 专属补丁
+# Myron patches
 
-本目录只保存 Redmi K90 Pro Max / POCO F8 Ultra (`myron`) 的 recovery 源码覆盖与增量补丁。
+This folder only holds the recovery source overrides and incremental patches
+for the Redmi K90 Pro Max / POCO F8 Ultra (`myron`).
 
-## 内容
+## Contents
 
-- `mtp_composite.patch`：使用 Myron 专属 `twrp_mtp_adb` configfs 组合，保证 MTP 开启时 ADB 保持在线。
-- `mtp_autostart_after_decrypt.patch`：解密成功后单次启动 MTP；未加密 Data 进入主页后直接启动，不改写用户保存的开关。
-- `format_data_guard_ui.patch`：把 Virtual A/B 状态检查和实际 Format Data 拆成两个 GUI 阶段，并按 `none`、`merging` 和需二次确认的状态执行保护。
-- `fastbootd_ui.patch`：重启菜单明确显示 Fastbootd，并通过设备脚本写入、复核 BCB 请求。
-- `never_disable_data_checkpoint.patch`：recovery 中始终以正常方式挂载 /data；`checkpoint=disable` 会使写入内容在重启后丢失（包括 A/B 更新的快照）。
-- `update_needs_permanent_data.patch`：若 /data 的更改不会保留，则拒绝安装 A/B ROM；安装后执行 sync。
-- `accept_identical_fscrypt_policy.patch`：现有 fscrypt 策略逐字节相同时接受已存在目录（不限 ROM）。
-- `files/.../splash.xml` 与 `splashkoi.png`：Myron 专属双鱼开屏。
-- `source-files.map`：把 Myron 的 init 文件映射到 recovery 源码目录，防止构建阶段被上游同名文件覆盖。
+### bootable_recovery
 
-设备树中的 WLAN 模块选择、DHCP、FBE 启动链、USB 角色恢复、F2FS、温度读取、EvoX 时间恢复和格式化守卫脚本由 `device/xiaomi/myron` 提供。
+USB, MTP and sideload:
 
-## 隔离要求
+- `mtp_composite.patch`: uses a myron-only `twrp_mtp_adb` configfs
+  composition, so ADB stays online while MTP is enabled.
+- `mtp_autostart_after_decrypt.patch`: starts MTP once after a successful
+  decryption. With an unencrypted Data it starts on the home screen. It does
+  not change the switch saved by the user.
+- `usb_drive_pauses_mtp.patch`: mounts USB drives as soon as they are
+  connected, and stops MTP while a drive is in use.
+- `usb_events_read_all_at_once.patch`: reads every waiting kernel event at
+  once, so USB drives appear without delay.
+- `no_empty_folder_next_to_usb_drive.patch`: does not leave an empty folder
+  next to a mounted USB drive.
+- `sideload_usb_and_single_install.patch`: the command line sideload stops
+  MTP first, gives the USB back to MTP when it ends, and installs the zip only
+  once.
 
-- 不得复制 Neo8 或 Nezha 的 `Decrypt.cpp`、`KeyStorage.cpp`、Weaver、KeyMint 环境覆盖或启动脚本。
-- Myron 保持 QTI KeyMint + NXP StrongBox/Weaver 路线。
-- EvoX 兼容不得放宽到其他系统，也不得写回或升级加密密钥。
-- Format Data 不得在 recovery 主线程中无超时等待 BootControl 服务。
-- Myron 专属 GUI、MTP、Fastbootd 和开屏修改不得进入公共补丁集。
+Fastbootd:
+
+- `fastbootd_ui.patch`: the reboot menu shows Fastbootd clearly, and a device
+  script writes and checks the BCB request.
+- `fastbootd_usb_after_unmapping_super.patch`: switches the USB to fastboot
+  only after super has been unmapped, because fastbootd cannot open a logical
+  partition that is still mapped. Before changing the USB mode, it waits for
+  adbd and fastbootd to end, so a daemon that is still closing does not switch
+  off the new mode.
+- `fastbootd_usb_startup_args.patch`: when the recovery starts in fastbootd
+  mode, it no longer sets the USB to fastboot early; this now happens once
+  super is free.
+
+Data, updates and backups:
+
+- `format_data_guard_ui.patch`: splits the Virtual A/B status check and the
+  actual Format Data into two GUI steps, with protection for the `none`,
+  `merging` and confirm-again states.
+- `update_needs_permanent_data.patch`: refuses to install an A/B ROM while the
+  changes in /data would not be kept, and runs sync after the installation.
+- `check_digests_default.patch` and `check_digests_ors.patch`: check the
+  digest of a backup before restoring it, by default and from OpenRecoveryScript.
+- `mount_again_rw_when_busy.patch`: when a read-only mount fails with EBUSY
+  because the partition is already mounted read-write elsewhere (persist,
+  used by Gatekeeper), it mounts it again read-write, so the recovery can read
+  persist.
+
+Touch:
+
+- `touch_scale_old_skyline_kernels.patch`: the FocalTech driver of the first
+  Skyline kernels for myron announces 100 units per pixel but reports 16, so
+  every touch ended in the top left corner. The recovery detects it and scales
+  the touches.
+
+### build_make
+
+- `keep_recovery_odm.patch`: keeps the recovery's own `/odm` when the root
+  files are copied into the recovery ramdisk.
+
+### system_extras
+
+- `accept_identical_fscrypt_policy.patch`: accepts an existing directory when
+  its fscrypt policy is byte for byte identical (with any ROM).
+
+### system_vold
+
+- `never_disable_data_checkpoint.patch`: in recovery, /data is always mounted
+  in the normal way. With `checkpoint=disable`, whatever is written is lost
+  after a reboot, including the snapshots of an A/B update.
+
+### Other files
+
+- `files/.../splash.xml` and `splashkoi.png`: myron's own koi splash screen.
+- `source-files.map`: maps myron's init files into the recovery source tree,
+  so files with the same name from upstream do not overwrite them during the
+  build.
+
+`device/xiaomi/myron` provides the WLAN module selection, DHCP, the FBE boot
+chain, USB role recovery, F2FS, temperature reading, EvoX time recovery and
+the format guard scripts.
+
+## Isolation rules
+
+- Do not copy `Decrypt.cpp`, `KeyStorage.cpp`, Weaver, KeyMint environment
+  overrides or boot scripts from Neo8 or Nezha.
+- Myron keeps the QTI KeyMint + NXP StrongBox/Weaver path.
+- EvoX compatibility must not be extended to other systems, and must never
+  write back or upgrade encryption keys.
+- Format Data must not wait for the BootControl service on the recovery main
+  thread without a timeout.
+- Myron's own GUI, MTP, Fastbootd and splash changes must not go into the
+  common patch set.
